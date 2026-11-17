@@ -24,15 +24,15 @@
     
     .form-box { background: var(--card); border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
     .input-group { margin-bottom: 14px; }
-    label { display: block; font-size: 0.85rem; margin-bottom: 6px; color: #cbd5e1; }
-    input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 1rem; }
-    button.btn-primary { width: 100%; padding: 14px; background: var(--gold); border: none; border-radius: 8px; font-weight: bold; font-size: 1.1rem; color: #081220; }
+    label { display: block; font-size: 0.85rem; margin-bottom: 6px; color: #cbd5e1; font-weight: 500; }
+    input, select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 1rem; }
+    .privacy-note { display: block; margin-top: 6px; font-size: 0.78rem; color: #f2c94c; line-height: 1.4; }
+    button.btn-primary { width: 100%; padding: 14px; background: var(--gold); border: none; border-radius: 8px; font-weight: bold; font-size: 1.1rem; color: #081220; margin-top: 6px; cursor: pointer; }
 
     .status-bar { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 10px; background: var(--card); padding: 10px 14px; border-radius: 8px; }
     .wait-box { text-align: center; padding: 40px 10px; }
     .wait-box h2 { color: var(--gold); margin-bottom: 10px; }
     
-    /* 計時進度條 */
     .timer-container { width: 100%; background: #1e293b; border-radius: 20px; overflow: hidden; height: 12px; margin-bottom: 14px; display: none; }
     .timer-bar { height: 100%; background: linear-gradient(90deg, #27ae60, #f2c94c, #eb5757); width: 100%; transition: width 1s linear; }
 
@@ -63,10 +63,38 @@
 
   <div class="container">
     <div id="regView" class="form-box">
-      <h3 style="margin-bottom: 15px; text-align:center;">參加者登記</h3>
-      <div class="input-group"><label>你的姓名</label><input type="text" id="name" placeholder="如：陳大文"></div>
-      <div class="input-group"><label>畢業年份</label><input type="number" id="gradYear" placeholder="如：1998"></div>
-      <div class="input-group"><label>當前枱號</label><input type="text" id="tableNo" placeholder="如：12"></div>
+      <h3 style="margin-bottom: 15px; text-align:center; color:var(--gold);">參加者登記</h3>
+      
+      <div class="input-group">
+        <label>你的姓名</label>
+        <input type="text" id="name" placeholder="如：陳大文">
+      </div>
+
+      <div class="input-group">
+        <label>參加者身份</label>
+        <select id="role" onchange="toggleGradYear()">
+          <option value="校友">校友</option>
+          <option value="教職員">教職員</option>
+          <option value="嘉賓">嘉賓</option>
+        </select>
+      </div>
+
+      <div class="input-group" id="gradYearGroup">
+        <label>畢業年份</label>
+        <input type="number" id="gradYear" placeholder="如：1998">
+      </div>
+
+      <div class="input-group">
+        <label>聯絡電話</label>
+        <input type="tel" id="phone" placeholder="如：91234567">
+        <small class="privacy-note">* 註：所填寫之電話號碼僅留作「九龍工業學校校友會」活動聯絡之用。</small>
+      </div>
+
+      <div class="input-group">
+        <label>當前枱號</label>
+        <input type="text" id="tableNo" placeholder="如：12">
+      </div>
+
       <button class="btn-primary" onclick="handleRegister()">進入遊戲</button>
     </div>
 
@@ -76,7 +104,6 @@
         <span id="userScore" style="color:var(--gold); font-weight:bold;">總分：0</span>
       </div>
 
-      <!-- 計時條 -->
       <div class="timer-container" id="timerBox">
         <div class="timer-bar" id="timerBar"></div>
       </div>
@@ -93,8 +120,14 @@
     let answerTimeTaken = null;
     let questionStartTimestamp = null;
 
+    function toggleGradYear() {
+      const role = document.getElementById('role').value;
+      const group = document.getElementById('gradYearGroup');
+      group.style.display = (role === '校友') ? 'block' : 'none';
+    }
+
     window.onload = () => {
-      const saved = localStorage.getItem('kts_user');
+      const saved = localStorage.getItem('kts_user_v2');
       if (saved) {
         currentUser = JSON.parse(saved);
         socket.emit('register', currentUser, (res) => {
@@ -108,17 +141,32 @@
 
     function handleRegister() {
       const name = document.getElementById('name').value.trim();
+      const role = document.getElementById('role').value;
       const gradYear = document.getElementById('gradYear').value.trim();
+      const phone = document.getElementById('phone').value.trim();
       const tableNo = document.getElementById('tableNo').value.trim();
-      if (!name || !gradYear || !tableNo) return alert('請填寫完整資訊！');
+
+      if (!name || !phone || !tableNo) {
+        return alert('請填寫姓名、聯絡電話及枱號！');
+      }
+      if (role === '校友' && !gradYear) {
+        return alert('請填寫畢業年份！');
+      }
 
       const userId = 'u_' + Math.random().toString(36).substr(2, 9);
-      const data = { userId, name, gradYear, tableNo };
+      const data = {
+        userId,
+        name,
+        role,
+        gradYear: role === '校友' ? gradYear : '-',
+        phone,
+        tableNo
+      };
 
       socket.emit('register', data, (res) => {
         if (res.success) {
           currentUser = res.user;
-          localStorage.setItem('kts_user', JSON.stringify(currentUser));
+          localStorage.setItem('kts_user_v2', JSON.stringify(currentUser));
           showGame();
         } else {
           alert(res.message);
@@ -168,7 +216,6 @@
       timerBox.style.display = 'block';
       timerBar.style.width = '100%';
 
-      // 啟用所有按鈕
       document.querySelectorAll('.choice-btn').forEach(b => b.disabled = false);
       const tip = document.getElementById('speedTip');
       if (tip) tip.innerText = `⏱️ 限時 ${totalDuration} 秒，越快回答分數越高！`;

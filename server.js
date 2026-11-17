@@ -22,7 +22,7 @@ let currentState = GameState.IDLE;
 let questions = [];
 let currentQIndex = -1;
 let questionStartTime = 0;
-let questionDuration = 20; // 預設 20 秒
+let questionDuration = 20;
 let countdownTimer = null;
 let remainingSeconds = 20;
 
@@ -70,7 +70,6 @@ function evaluateCurrentQuestion() {
 
     let roundScore = 0;
     if (isCorrect) {
-      // 50分底分 + 最高50分競速獎勵
       const speedBonus = Math.round(50 * (1 - (timeSpentSec / questionDuration)));
       roundScore = 50 + Math.max(0, speedBonus);
       user.score += roundScore;
@@ -89,11 +88,13 @@ function evaluateCurrentQuestion() {
 function getLeaderboardData() {
   const list = Object.values(participants);
 
+  // 個人排行榜：取頭 15 名（優先看分數，同分看總耗時）
   const individualRank = [...list].sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     return a.totalTimeSpent - b.totalTimeSpent;
-  }).slice(0, 10);
+  }).slice(0, 15);
 
+  // 枱號平均分排行榜：取頭 5 名
   const tableStats = {};
   list.forEach(p => {
     if (!tableStats[p.tableNo]) tableStats[p.tableNo] = { totalScore: 0, members: 0 };
@@ -125,17 +126,23 @@ function endQuestion() {
 }
 
 io.on('connection', (socket) => {
+  // 參加者登記 / 斷線重連
   socket.on('register', (data, callback) => {
-    const { userId, name, gradYear, tableNo } = data;
-    if (!userId || !name || !tableNo) {
+    const { userId, name, role, gradYear, phone, tableNo } = data;
+    if (!userId || !name || !role || !phone || !tableNo) {
       return callback({ success: false, message: '請填寫完整資訊' });
+    }
+    if (role === '校友' && !gradYear) {
+      return callback({ success: false, message: '請填寫畢業年份' });
     }
 
     if (!participants[userId]) {
       participants[userId] = {
         id: userId,
         name,
-        gradYear,
+        role,
+        gradYear: role === '校友' ? gradYear : '-',
+        phone,
         tableNo,
         score: 0,
         totalTimeSpent: 0,
@@ -153,7 +160,6 @@ io.on('connection', (socket) => {
     if (currentState !== GameState.OPEN) return;
     if (!socket.userId || !participants[socket.userId]) return;
 
-    // 記錄精確作答時間戳
     currentAnswers[socket.userId] = {
       choice,
       timestamp: Date.now()
@@ -245,17 +251,18 @@ io.on('connection', (socket) => {
   });
 });
 
+// 導出完整參加者名單及成績 (CSV)
 app.get('/api/export', (req, res) => {
   const users = Object.values(participants);
   users.sort((a, b) => b.score - a.score || a.totalTimeSpent - b.totalTimeSpent);
 
-  let csv = '\uFEFF排名,姓名,畢業年份,枱號,總得分,總作答耗時(秒)\n';
+  let csv = '\uFEFF排名,姓名,參加者身份,畢業年份,聯絡電話,枱號,總得分,總作答耗時(秒)\n';
   users.forEach((u, idx) => {
-    csv += `${idx + 1},"${u.name}","${u.gradYear}","${u.tableNo}",${u.score},${(u.totalTimeSpent / 1000).toFixed(2)}\n`;
+    csv += `${idx + 1},"${u.name}","${u.role || '校友'}","${u.gradYear || '-'}","${u.phone || ''}","${u.tableNo}",${u.score},${(u.totalTimeSpent / 1000).toFixed(2)}\n`;
   });
 
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="KTS65_Quiz_Results.csv"');
+  res.setHeader('Content-Disposition', 'attachment; filename="KTS65_Participants_And_Results.csv"');
   res.send(csv);
 });
 

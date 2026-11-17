@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <title>九龍工業學校 65 周年校慶晚宴 - 大螢幕投屏</title>
   <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang HK", "Microsoft JhengHei", sans-serif; }
     body { background: radial-gradient(circle at center, #152642 0%, #081220 100%); color: #fff; min-height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
@@ -12,14 +13,22 @@
     .logo-title h1 { font-size: 2.1rem; color: #f2c94c; letter-spacing: 2px; }
     .live-stats { font-size: 1.3rem; background: rgba(255,255,255,0.1); padding: 8px 22px; border-radius: 30px; }
 
-    main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px 60px; position: relative; }
+    main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px 50px; position: relative; }
 
+    /* 待機畫面 + QR Code 卡片 */
+    .idle-wrapper { display: flex; align-items: center; justify-content: center; gap: 70px; max-width: 1200px; width: 100%; }
+    .idle-text { flex: 1; text-align: left; }
+    .idle-text h2 { font-size: 3.4rem; color: #f2c94c; margin-bottom: 20px; line-height: 1.25; }
+    .idle-text p { font-size: 1.7rem; opacity: 0.9; line-height: 1.6; }
+    .qr-card { background: #ffffff; padding: 28px; border-radius: 24px; text-align: center; box-shadow: 0 15px 40px rgba(0,0,0,0.6); border: 4px solid #f2c94c; }
+    .qr-card p { color: #081220; font-weight: bold; font-size: 1.3rem; margin-top: 15px; }
+    .qr-url { color: #475569; font-size: 0.85rem; margin-top: 6px; word-break: break-all; max-width: 280px; }
+
+    /* 題目畫面 */
     .question-box { width: 100%; max-width: 1250px; }
-    
     .q-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
     .q-title { font-size: 2.6rem; line-height: 1.35; flex: 1; text-shadow: 0 4px 10px rgba(0,0,0,0.5); }
     
-    /* 圓形動態倒數錶 */
     .timer-badge { width: 85px; height: 85px; border-radius: 50%; border: 6px solid #27ae60; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; font-weight: 900; color: #27ae60; margin-left: 25px; flex-shrink: 0; transition: all 0.3s; }
     .timer-badge.urgent { border-color: #eb5757; color: #eb5757; animation: pulse 0.8s infinite; }
     @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
@@ -38,13 +47,17 @@
     .chart-bar-fill { height: 100%; background: #f2c94c; transition: width 0.8s ease-out; }
     .chart-bar-text { position: absolute; left: 15px; top: 6px; font-size: 1.1rem; font-weight: bold; color: #fff; }
 
-    .leaderboard-container { display: flex; width: 100%; max-width: 1300px; gap: 40px; }
-    .rank-col { flex: 1; background: rgba(21, 38, 66, 0.85); border-radius: 20px; padding: 25px; border: 1px solid rgba(242, 201, 76, 0.3); }
-    .rank-col h2 { color: #f2c94c; font-size: 1.8rem; margin-bottom: 20px; text-align: center; }
-    .rank-table { width: 100%; border-collapse: collapse; font-size: 1.3rem; }
-    .rank-table th { padding: 10px; color: #94a3b8; border-bottom: 1px solid #334155; }
-    .rank-table td { padding: 12px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.05); }
-    .top1 { color: #f2c94c; font-weight: bold; }
+    /* 排行榜面板 (Top 15 雙欄佈局 + Top 5 枱號) */
+    .leaderboard-container { display: flex; width: 100%; max-width: 1420px; gap: 28px; align-items: stretch; }
+    .rank-col-indiv { flex: 1.85; background: rgba(21, 38, 66, 0.88); border-radius: 20px; padding: 22px; border: 1px solid rgba(242, 201, 76, 0.35); }
+    .rank-col-table { flex: 1; background: rgba(21, 38, 66, 0.88); border-radius: 20px; padding: 22px; border: 1px solid rgba(242, 201, 76, 0.35); }
+    .rank-col-indiv h2, .rank-col-table h2 { color: #f2c94c; font-size: 1.65rem; margin-bottom: 16px; text-align: center; }
+    
+    .split-tables { display: flex; gap: 22px; }
+    .rank-table { width: 100%; border-collapse: collapse; font-size: 1.15rem; }
+    .rank-table th { padding: 8px 6px; color: #94a3b8; border-bottom: 1px solid #334155; font-size: 1rem; }
+    .rank-table td { padding: 10px 6px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .top3 { color: #f2c94c; font-weight: bold; }
   </style>
 </head>
 <body>
@@ -53,17 +66,26 @@
       <h1>九龍工業學校 65 周年校慶晚宴</h1>
     </div>
     <div class="live-stats">
-      已連線校友：<span id="activeCount" style="color:#f2c94c; font-weight:bold;">0</span> 人 | 
+      已連線參加者：<span id="activeCount" style="color:#f2c94c; font-weight:bold;">0</span> 人 | 
       已作答：<span id="answeredCount" style="color:#27ae60; font-weight:bold;">0</span> 人
     </div>
   </header>
 
   <main>
-    <div id="idleScreen" style="text-align:center;">
-      <h2 style="font-size:3.5rem; color:#f2c94c; margin-bottom:20px;">校慶競速問答爭霸戰</h2>
-      <p style="font-size:2rem; opacity:0.8;">請掃描枱面 QR Code 登記入場，越早回答分數越高！</p>
+    <!-- 1. 待機畫面：左側提示 + 右側加入遊戲二維碼 -->
+    <div id="idleScreen" class="idle-wrapper">
+      <div class="idle-text">
+        <h2>校慶競速問答爭霸戰<br>即將開始！</h2>
+        <p>請用手機掃描右方二維碼（QR Code）登記姓名、身份及枱號。<br><br>⚡ 限時搶答，越早答對分數越高！</p>
+      </div>
+      <div class="qr-card">
+        <div id="qrcode"></div>
+        <p>📱 掃描立即加入遊戲</p>
+        <div class="qr-url" id="joinUrlText"></div>
+      </div>
     </div>
 
+    <!-- 2. 題目畫面 -->
     <div id="questionScreen" class="question-box" style="display:none;">
       <div class="q-header">
         <div class="q-title" id="qTitle">題目加載中...</div>
@@ -85,17 +107,24 @@
       </div>
     </div>
 
+    <!-- 3. 排行榜畫面 (個人 Top 15 + 枱號 Top 5) -->
     <div id="leaderboardScreen" class="leaderboard-container" style="display:none;">
-      <div class="rank-col">
-        <h2>🏆 個人最強學霸 Top 10</h2>
-        <table class="rank-table">
-          <thead><tr><th>名次</th><th>姓名</th><th>屆別</th><th>枱號</th><th>總分</th></tr></thead>
-          <tbody id="indivRankBody"></tbody>
-        </table>
+      <div class="rank-col-indiv">
+        <h2>🏆 個人最強學霸榜 Top 15</h2>
+        <div class="split-tables">
+          <table class="rank-table" style="flex:1;">
+            <thead><tr><th>名次</th><th>姓名</th><th>身份/屆別</th><th>枱號</th><th>總分</th></tr></thead>
+            <tbody id="indivRankLeft"></tbody>
+          </table>
+          <table class="rank-table" style="flex:1;">
+            <thead><tr><th>名次</th><th>姓名</th><th>身份/屆別</th><th>枱號</th><th>總分</th></tr></thead>
+            <tbody id="indivRankRight"></tbody>
+          </table>
+        </div>
       </div>
-      <div class="rank-col">
+      <div class="rank-col-table">
         <h2>🥇 最強大腦冠軍枱 Top 5</h2>
-        <table class="rank-table">
+        <table class="rank-table" style="font-size:1.3rem;">
           <thead><tr><th>枱號</th><th>人數</th><th>平均得分</th></tr></thead>
           <tbody id="tableRankBody"></tbody>
         </table>
@@ -105,6 +134,20 @@
 
   <script>
     const socket = io();
+
+    // 自動根據目前網站網址生成參加者加入 QR Code
+    window.addEventListener('DOMContentLoaded', () => {
+      const joinUrl = window.location.origin;
+      document.getElementById('joinUrlText').innerText = joinUrl;
+      new QRCode(document.getElementById('qrcode'), {
+        text: joinUrl,
+        width: 260,
+        height: 260,
+        colorDark: '#081220',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+    });
 
     socket.on('state_update', (data) => {
       document.getElementById('activeCount').innerText = data.activeCount;
@@ -164,22 +207,35 @@
       });
     });
 
+    function formatIdentity(u) {
+      if (u.role === '校友') return `${u.gradYear}屆`;
+      return u.role || '校友';
+    }
+
+    function renderRankRows(list, startRank) {
+      return list.map((u, idx) => {
+        const rank = startRank + idx;
+        return `
+          <tr class="${rank <= 3 ? 'top3' : ''}">
+            <td>${rank}</td>
+            <td>${u.name}</td>
+            <td>${formatIdentity(u)}</td>
+            <td>${u.tableNo}號</td>
+            <td><b>${u.score}</b></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     socket.on('show_leaderboard_data', (data) => {
       showScreen('leaderboardScreen');
-      const iBody = document.getElementById('indivRankBody');
-      iBody.innerHTML = data.individualRank.map((u, i) => `
-        <tr class="${i === 0 ? 'top1' : ''}">
-          <td>第 ${i + 1} 名</td>
-          <td>${u.name}</td>
-          <td>${u.gradYear}</td>
-          <td>${u.tableNo} 號</td>
-          <td><b>${u.score}</b></td>
-        </tr>
-      `).join('');
+      const list = data.individualRank || [];
+      document.getElementById('indivRankLeft').innerHTML = renderRankRows(list.slice(0, 8), 1);
+      document.getElementById('indivRankRight').innerHTML = renderRankRows(list.slice(8, 15), 9);
 
       const tBody = document.getElementById('tableRankBody');
       tBody.innerHTML = data.tableRank.map((t, i) => `
-        <tr class="${i === 0 ? 'top1' : ''}">
+        <tr class="${i === 0 ? 'top3' : ''}">
           <td>第 ${t.tableNo} 枱</td>
           <td>${t.members} 人</td>
           <td><b>${t.avgScore} 分</b></td>
@@ -189,7 +245,11 @@
 
     function showScreen(id) {
       ['idleScreen', 'questionScreen', 'leaderboardScreen'].forEach(s => {
-        document.getElementById(s).style.display = (s === id) ? (s === 'leaderboardScreen' ? 'flex' : 'block') : 'none';
+        if (s === id) {
+          document.getElementById(s).style.display = (s === 'questionScreen') ? 'block' : 'flex';
+        } else {
+          document.getElementById(s).style.display = 'none';
+        }
       });
     }
   </script>

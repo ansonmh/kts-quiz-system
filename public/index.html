@@ -17,9 +17,11 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: #fff; min-height: 100vh; display: flex; flex-direction: column; }
-    header { background: #081220; padding: 12px; text-align: center; border-bottom: 2px solid var(--gold); }
+    header { background: #081220; padding: 12px; text-align: center; border-bottom: 2px solid var(--gold); position: relative; }
     header h1 { font-size: 1.05rem; color: var(--gold); }
     header p { font-size: 0.8rem; opacity: 0.8; }
+    .conn-dot { position: absolute; right: 12px; top: 14px; font-size: 0.75rem; padding: 3px 8px; border-radius: 12px; background: rgba(39,174,96,0.2); color: #27ae60; }
+    .conn-dot.offline { background: rgba(235,87,87,0.25); color: #eb5757; }
     .container { flex: 1; padding: 16px; display: flex; flex-direction: column; justify-content: center; }
     
     .form-box { background: var(--card); border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
@@ -59,6 +61,7 @@
   <header>
     <h1>九龍工業學校 65 周年校慶晚宴</h1>
     <p>校友問答爭霸戰</p>
+    <span id="connStatus" class="conn-dot">● 已連線</span>
   </header>
 
   <div class="container">
@@ -101,7 +104,7 @@
     <div id="gameView" style="display:none; flex-direction:column; flex:1;">
       <div class="status-bar">
         <span id="userInfo">--</span>
-        <span id="userScore" style="color:var(--gold); font-weight:bold;">總分：0</span>
+        <span id="userScore" style="color:var(--gold); font-weight:bold;">總分：0 分</span>
       </div>
 
       <div class="timer-container" id="timerBox">
@@ -113,7 +116,15 @@
   </div>
 
   <script>
-    const socket = io();
+    // 啟用無限次自動重連與雙傳輸通道備援
+    const socket = io({
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 3000,
+      transports: ['websocket', 'polling']
+    });
+
     let currentUser = null;
     let selectedChoice = null;
     let totalDuration = 20;
@@ -126,18 +137,77 @@
       group.style.display = (role === '校友') ? 'block' : 'none';
     }
 
-    window.onload = () => {
+    function autoLoginAndSync() {
       const saved = localStorage.getItem('kts_user_v2');
       if (saved) {
         currentUser = JSON.parse(saved);
         socket.emit('register', currentUser, (res) => {
-          if (res.success) {
+          if (res && res.success) {
             currentUser = res.user;
             showGame();
+            if (res.currentState) {
+              applySyncedState(res.currentState);
+            }
           }
         });
       }
-    };
+    }
+
+    window.onload = autoLoginAndSync;
+
+    // 連線狀態指示與斷線自動恢復
+    socket.on('connect', () => {
+      const badge = document.getElementById('connStatus');
+      badge.innerText = '● 已連線';
+      badge.classList.remove('offline');
+      if (currentUser) autoLoginAndSync();
+    });
+
+    socket.on('disconnect', () => {
+      const badge = document.getElementById('connStatus');
+      badge.innerText = '● 重連中...';
+      badge.classList.add('offline');
+    });
+
+    // 手機螢幕解鎖或切換回瀏覽器時，立即向伺服器同步最新題目
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && currentUser) {
+        if (!socket.connected) socket.connect();
+        socket.emit('sync_state');
+      }
+    });
+
+    function applySyncedState(st) {
+      const area = document.getElementById('contentArea');
+      const timerBox = document.getElementById('timerBox');
+
+      if (st.myTotalScore !== undefined && currentUser) {
+        currentUser.score = st.myTotalScore;
+        document.getElementById('userScore').innerText = `總分：${currentUser.score} 分`;
+      }
+
+      if (st.state === 'IDLE') {
+        timerBox.style.display = 'none';
+        area.innerHTML = `<div class="wait-box"><h2>即將開始</h2><p>請留意大螢幕，遊戲即將展開！</p></div>`;
+      } else if (st.state === 'PREVIEW' && st.currentQuestion) {
+        timerBox.style.display = 'none';
+        selectedChoice = null;
+        answerTimeTaken = null;
+        renderQuestionUI(st.currentQuestion, true);
+      } else if (st.state === 'OPEN' && st.currentQuestion) {
+        totalDuration = st.duration || 20;
+        if (!questionStartTimestamp) {
+          questionStartTimestamp = Date.now() - ((totalDuration - (st.remainingSeconds || totalDuration)) * 1000);
+        }
+        timerBox.style.display = 'block';
+        renderQuestionUI(st.currentQuestion, false);
+        if (st.myCurrentChoice) {
+          selectedChoice = st.myCurrentChoice;
+          const btn = document.getElementById(`btn_${selectedChoice}`);
+          if (btn) btn.classList.add('selected');
+        }
+      }
+    }
 
     function handleRegister() {
       const name = document.getElementById('name').value.trim();
@@ -168,6 +238,7 @@
           currentUser = res.user;
           localStorage.setItem('kts_user_v2', JSON.stringify(currentUser));
           showGame();
+          if (res.currentState) applySyncedState(res.currentState);
         } else {
           alert(res.message);
         }
@@ -194,18 +265,7 @@
     }
 
     socket.on('state_update', (data) => {
-      const area = document.getElementById('contentArea');
-      const timerBox = document.getElementById('timerBox');
-
-      if (data.state === 'IDLE') {
-        timerBox.style.display = 'none';
-        area.innerHTML = `<div class="wait-box"><h2>即將開始</h2><p>請留意大螢幕，遊戲即將展開！</p></div>`;
-      } else if (data.state === 'PREVIEW') {
-        timerBox.style.display = 'none';
-        selectedChoice = null;
-        answerTimeTaken = null;
-        renderQuestionUI(data.currentQuestion, true);
-      }
+      applySyncedState(data);
     });
 
     socket.on('timer_start', (data) => {
@@ -252,14 +312,24 @@
     socket.on('reveal_result', (data) => {
       document.getElementById('timerBox').style.display = 'none';
       const area = document.getElementById('contentArea');
-      const isCorrect = selectedChoice === data.correct;
+      const myRes = (currentUser && data.userResults) ? data.userResults[currentUser.id] : null;
 
+      let isCorrect = false;
       let roundScore = 0;
       let speedBonus = 0;
+      let displayTime = answerTimeTaken || '--';
 
-      if (isCorrect && answerTimeTaken !== null) {
-        speedBonus = Math.round(50 * (1 - (Math.min(totalDuration, parseFloat(answerTimeTaken)) / totalDuration)));
-        roundScore = 50 + Math.max(0, speedBonus);
+      if (myRes) {
+        isCorrect = myRes.correct;
+        roundScore = myRes.roundScore;
+        speedBonus = myRes.speedBonus;
+        displayTime = myRes.timeSpentSec;
+        currentUser.score = myRes.totalScore;
+        document.getElementById('userScore').innerText = `總分：${currentUser.score} 分`;
+      } else if (selectedChoice === data.correct && answerTimeTaken !== null) {
+        isCorrect = true;
+        speedBonus = Math.round(500 * (1 - (Math.min(totalDuration, parseFloat(answerTimeTaken)) / totalDuration)));
+        roundScore = 500 + Math.max(0, speedBonus);
         currentUser.score += roundScore;
         document.getElementById('userScore').innerText = `總分：${currentUser.score} 分`;
       }
@@ -268,11 +338,11 @@
         <div class="feedback-box ${isCorrect ? 'correct' : 'wrong'}">
           <h2 style="font-size:2rem; margin-bottom:10px;">${isCorrect ? '🎉 答對了！' : '❌ 答錯了！'}</h2>
           <p style="font-size:1.2rem;">正確答案：<b style="color:var(--gold); font-size:1.6rem;">${data.correct}</b></p>
-          <p style="margin-top:10px; font-size:1rem; opacity:0.8;">你的選擇：${selectedChoice || '超時未選'} (耗時：${answerTimeTaken || '--'} 秒)</p>
-          <div style="margin-top:15px; font-size:1.5rem; font-weight:bold; color:${isCorrect ? '#27ae60':'#eb5757'};">
+          <p style="margin-top:10px; font-size:1rem; opacity:0.8;">你的選擇：${selectedChoice || '超時未選'} (耗時：${displayTime} 秒)</p>
+          <div style="margin-top:15px; font-size:1.6rem; font-weight:bold; color:${isCorrect ? '#27ae60':'#eb5757'};">
             ${isCorrect ? `+${roundScore} 分` : '+0 分'}
           </div>
-          ${isCorrect ? `<p style="font-size:0.85rem; color:#94a3b8; margin-top:4px;">(基礎50分 + 速度獎勵${speedBonus}分)</p>` : ''}
+          ${isCorrect ? `<p style="font-size:0.85rem; color:#94a3b8; margin-top:4px;">(基礎500分 + 速度獎勵${speedBonus}分)</p>` : ''}
         </div>
       `;
     });
@@ -280,7 +350,7 @@
     socket.on('show_leaderboard_data', () => {
       document.getElementById('timerBox').style.display = 'none';
       const area = document.getElementById('contentArea');
-      area.innerHTML = `<div class="wait-box"><h2>🏆 答題結束</h2><p>請留意大螢幕公佈最終得獎名單！</p></div>`;
+      area.innerHTML = `<div class="wait-box"><h2>🏆 答題結束</h2><p>請留意大螢幕公佈冠亞季軍及得獎名單！</p></div>`;
     });
   </script>
 </body>

@@ -9,11 +9,11 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang HK", "Microsoft JhengHei", sans-serif; }
     body { background: radial-gradient(circle at center, #152642 0%, #081220 100%); color: #fff; min-height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
     
-    header { height: 90px; display: flex; align-items: center; justify-content: space-between; padding: 0 50px; border-bottom: 2px solid #f2c94c; background: rgba(0,0,0,0.3); }
-    .logo-title h1 { font-size: 2.1rem; color: #f2c94c; letter-spacing: 2px; }
-    .live-stats { font-size: 1.3rem; background: rgba(255,255,255,0.1); padding: 8px 22px; border-radius: 30px; }
+    header { height: 86px; display: flex; align-items: center; justify-content: space-between; padding: 0 50px; border-bottom: 2px solid #f2c94c; background: rgba(0,0,0,0.3); }
+    .logo-title h1 { font-size: 2.05rem; color: #f2c94c; letter-spacing: 2px; }
+    .live-stats { font-size: 1.25rem; background: rgba(255,255,255,0.1); padding: 8px 22px; border-radius: 30px; }
 
-    main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px 50px; position: relative; }
+    main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 18px 45px; position: relative; }
 
     /* 待機畫面 + QR Code 卡片 */
     .idle-wrapper { display: flex; align-items: center; justify-content: center; gap: 70px; max-width: 1200px; width: 100%; }
@@ -47,17 +47,30 @@
     .chart-bar-fill { height: 100%; background: #f2c94c; transition: width 0.8s ease-out; }
     .chart-bar-text { position: absolute; left: 15px; top: 6px; font-size: 1.1rem; font-weight: bold; color: #fff; }
 
-    /* 排行榜面板 (Top 15 雙欄佈局 + Top 5 枱號) */
-    .leaderboard-container { display: flex; width: 100%; max-width: 1420px; gap: 28px; align-items: stretch; }
-    .rank-col-indiv { flex: 1.85; background: rgba(21, 38, 66, 0.88); border-radius: 20px; padding: 22px; border: 1px solid rgba(242, 201, 76, 0.35); }
-    .rank-col-table { flex: 1; background: rgba(21, 38, 66, 0.88); border-radius: 20px; padding: 22px; border: 1px solid rgba(242, 201, 76, 0.35); }
-    .rank-col-indiv h2, .rank-col-table h2 { color: #f2c94c; font-size: 1.65rem; margin-bottom: 16px; text-align: center; }
+    /* 排行榜面板 (冠亞季軍 + 10名優異獎 + 14-15名) */
+    .leaderboard-container { display: flex; width: 100%; max-width: 1460px; gap: 24px; align-items: stretch; }
+    .rank-col-indiv { flex: 2.1; background: rgba(21, 38, 66, 0.9); border-radius: 20px; padding: 20px 24px; border: 1px solid rgba(242, 201, 76, 0.4); }
+    .rank-col-table { flex: 1; background: rgba(21, 38, 66, 0.9); border-radius: 20px; padding: 20px 24px; border: 1px solid rgba(242, 201, 76, 0.4); }
+    .rank-col-indiv h2, .rank-col-table h2 { color: #f2c94c; font-size: 1.6rem; margin-bottom: 14px; text-align: center; }
     
     .split-tables { display: flex; gap: 22px; }
-    .rank-table { width: 100%; border-collapse: collapse; font-size: 1.15rem; }
-    .rank-table th { padding: 8px 6px; color: #94a3b8; border-bottom: 1px solid #334155; font-size: 1rem; }
-    .rank-table td { padding: 10px 6px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.06); }
-    .top3 { color: #f2c94c; font-weight: bold; }
+    .rank-table { width: 100%; border-collapse: collapse; font-size: 1.1rem; }
+    .rank-table th { padding: 8px 6px; color: #94a3b8; border-bottom: 1px solid #334155; font-size: 0.95rem; }
+    .rank-table td { padding: 9px 6px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.06); }
+
+    /* 冠亞季軍專屬高亮 */
+    .rank-1 { background: linear-gradient(90deg, rgba(242,201,76,0.28), rgba(242,201,76,0.08)); color: #f2c94c; font-weight: 900; font-size: 1.2rem; }
+    .rank-2 { background: linear-gradient(90deg, rgba(226,232,240,0.22), rgba(226,232,240,0.06)); color: #e2e8f0; font-weight: 800; font-size: 1.16rem; }
+    .rank-3 { background: linear-gradient(90deg, rgba(242,153,74,0.24), rgba(242,153,74,0.06)); color: #f6ad55; font-weight: 800; font-size: 1.15rem; }
+
+    /* 第 4 - 13 名優異獎專屬標記 */
+    .rank-prize { background: rgba(39, 174, 96, 0.12); }
+    .badge-award { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.85rem; font-weight: bold; }
+    .badge-1 { background: #f2c94c; color: #081220; }
+    .badge-2 { background: #cbd5e1; color: #081220; }
+    .badge-3 { background: #ed8936; color: #081220; }
+    .badge-merit { background: #27ae60; color: #ffffff; }
+    .badge-normal { color: #94a3b8; font-weight: normal; }
   </style>
 </head>
 <body>
@@ -76,7 +89,7 @@
     <div id="idleScreen" class="idle-wrapper">
       <div class="idle-text">
         <h2>校慶競速問答爭霸戰<br>即將開始！</h2>
-        <p>請用手機掃描右方二維碼（QR Code）登記姓名、身份及枱號。<br><br>⚡ 限時搶答，越早答對分數越高！</p>
+        <p>請用手機掃描右方二維碼（QR Code）登記姓名、身份及枱號。<br><br>🏆 設冠、亞、季軍及 10 名優異獎，越早答對分數越高！</p>
       </div>
       <div class="qr-card">
         <div id="qrcode"></div>
@@ -107,24 +120,24 @@
       </div>
     </div>
 
-    <!-- 3. 排行榜畫面 (個人 Top 15 + 枱號 Top 5) -->
+    <!-- 3. 排行榜畫面 (Top 15 優勝者 + Top 5 枱號) -->
     <div id="leaderboardScreen" class="leaderboard-container" style="display:none;">
       <div class="rank-col-indiv">
-        <h2>🏆 個人最強學霸榜 Top 15</h2>
+        <h2>🏆 優勝者龍虎榜 Top 15（頭 13 名獲獎）</h2>
         <div class="split-tables">
           <table class="rank-table" style="flex:1;">
-            <thead><tr><th>名次</th><th>姓名</th><th>身份/屆別</th><th>枱號</th><th>總分</th></tr></thead>
+            <thead><tr><th>獎項/名次</th><th>姓名</th><th>身份/屆別</th><th>枱號</th><th>總分</th></tr></thead>
             <tbody id="indivRankLeft"></tbody>
           </table>
           <table class="rank-table" style="flex:1;">
-            <thead><tr><th>名次</th><th>姓名</th><th>身份/屆別</th><th>枱號</th><th>總分</th></tr></thead>
+            <thead><tr><th>獎項/名次</th><th>姓名</th><th>身份/屆別</th><th>枱號</th><th>總分</th></tr></thead>
             <tbody id="indivRankRight"></tbody>
           </table>
         </div>
       </div>
       <div class="rank-col-table">
         <h2>🥇 最強大腦冠軍枱 Top 5</h2>
-        <table class="rank-table" style="font-size:1.3rem;">
+        <table class="rank-table" style="font-size:1.25rem;">
           <thead><tr><th>枱號</th><th>人數</th><th>平均得分</th></tr></thead>
           <tbody id="tableRankBody"></tbody>
         </table>
@@ -135,7 +148,6 @@
   <script>
     const socket = io();
 
-    // 自動根據目前網站網址生成參加者加入 QR Code
     window.addEventListener('DOMContentLoaded', () => {
       const joinUrl = window.location.origin;
       document.getElementById('joinUrlText').innerText = joinUrl;
@@ -212,12 +224,28 @@
       return u.role || '校友';
     }
 
+    function getRankBadge(rank) {
+      if (rank === 1) return `<span class="badge-award badge-1">👑 冠軍</span>`;
+      if (rank === 2) return `<span class="badge-award badge-2">🥈 亞軍</span>`;
+      if (rank === 3) return `<span class="badge-award badge-3">🥉 季軍</span>`;
+      if (rank <= 13) return `<span class="badge-award badge-merit">🎁 第${rank}名 (得獎)</span>`;
+      return `<span class="badge-normal">第 ${rank} 名</span>`;
+    }
+
+    function getRowClass(rank) {
+      if (rank === 1) return 'rank-1';
+      if (rank === 2) return 'rank-2';
+      if (rank === 3) return 'rank-3';
+      if (rank <= 13) return 'rank-prize';
+      return '';
+    }
+
     function renderRankRows(list, startRank) {
       return list.map((u, idx) => {
         const rank = startRank + idx;
         return `
-          <tr class="${rank <= 3 ? 'top3' : ''}">
-            <td>${rank}</td>
+          <tr class="${getRowClass(rank)}">
+            <td>${getRankBadge(rank)}</td>
             <td>${u.name}</td>
             <td>${formatIdentity(u)}</td>
             <td>${u.tableNo}號</td>
@@ -230,12 +258,13 @@
     socket.on('show_leaderboard_data', (data) => {
       showScreen('leaderboardScreen');
       const list = data.individualRank || [];
+      // 左欄顯示第 1-8 名（含冠亞季軍及首 5 位優異獎），右欄顯示第 9-15 名（含後 5 位優異獎及第 14-15 名）
       document.getElementById('indivRankLeft').innerHTML = renderRankRows(list.slice(0, 8), 1);
       document.getElementById('indivRankRight').innerHTML = renderRankRows(list.slice(8, 15), 9);
 
       const tBody = document.getElementById('tableRankBody');
       tBody.innerHTML = data.tableRank.map((t, i) => `
-        <tr class="${i === 0 ? 'top3' : ''}">
+        <tr class="${i === 0 ? 'rank-1' : ''}">
           <td>第 ${t.tableNo} 枱</td>
           <td>${t.members} 人</td>
           <td><b>${t.avgScore} 分</b></td>
